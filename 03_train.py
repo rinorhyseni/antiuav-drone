@@ -5,20 +5,23 @@ Drone Recognition via Trajectory Analysis - BSc Thesis
 Author: Rinor Hyseni | UBT | Mentor: Prof. Dr. Edmond Jajaga
 """
 
-import os, sys, pickle
+import os, sys, pickle, json
 import numpy as np
 import torch
 import torch.nn as nn
+from pathlib import Path
 from torch.utils.data import DataLoader, TensorDataset, WeightedRandomSampler
 from torch.optim import Adam
 from torch.optim.lr_scheduler import ReduceLROnPlateau
-from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.decomposition import PCA
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model import DroneRecognitionLSTM, build_random_forest, build_svm
 
 FEAT_DIR   = "data/features"
+TRAJ_DIR   = "data/trajectories"
+SPLIT_INFO = os.path.join(TRAJ_DIR, "split_info.json")
 CKPT_DIR   = "checkpoints"
 BATCH      = 32
 MAX_EPOCHS = 100
@@ -106,11 +109,50 @@ def train_lstm(X_tr, M_tr, Y_tr, X_val, M_val, Y_val, ckpt="best.pt", verbose=Tr
     return model, best_f1
 
 
-def save_test_split(X_te, M_te, Y_te):
-    np.save(os.path.join(FEAT_DIR, "X_test.npy"), X_te)
-    np.save(os.path.join(FEAT_DIR, "M_test.npy"), M_te)
-    np.save(os.path.join(FEAT_DIR, "Y_test.npy"), Y_te)
-    print(f"Test split saved: {len(Y_te)} sequences")
+def sequence_names():
+    """Match feature order from 02_feature_engineering.py."""
+    drone_paths = sorted(Path(TRAJ_DIR, "drone").glob("*.npy"))
+    bg_paths    = sorted(Path(TRAJ_DIR, "background").glob("*.npy"))
+    return [p.name for p in drone_paths] + [p.name for p in bg_paths]
+
+
+def load_split_indices():
+    with open(SPLIT_INFO) as f:
+        split_info = json.load(f)
+
+    name_to_split = {}
+    for split in ("train", "val", "test"):
+        for label_key in ("drone", "background"):
+            for fname in split_info[split][label_key]:
+                name_to_split[fname] = split
+
+    names = sequence_names()
+    train_idx, val_idx, test_idx = [], [], []
+    for i, name in enumerate(names):
+        split = name_to_split.get(name)
+        if split == "train":
+            train_idx.append(i)
+        elif split == "val":
+            val_idx.append(i)
+        elif split == "test":
+            test_idx.append(i)
+        else:
+            print(f"[WARN] No split for {name}")
+
+    return np.array(train_idx), np.array(val_idx), np.array(test_idx)
+
+
+def save_split(X, M, Y, train_idx, val_idx, test_idx):
+    np.save(os.path.join(FEAT_DIR, "X_train.npy"), X[train_idx])
+    np.save(os.path.join(FEAT_DIR, "M_train.npy"), M[train_idx])
+    np.save(os.path.join(FEAT_DIR, "Y_train.npy"), Y[train_idx])
+    np.save(os.path.join(FEAT_DIR, "X_val.npy"), X[val_idx])
+    np.save(os.path.join(FEAT_DIR, "M_val.npy"), M[val_idx])
+    np.save(os.path.join(FEAT_DIR, "Y_val.npy"), Y[val_idx])
+    np.save(os.path.join(FEAT_DIR, "X_test.npy"), X[test_idx])
+    np.save(os.path.join(FEAT_DIR, "M_test.npy"), M[test_idx])
+    np.save(os.path.join(FEAT_DIR, "Y_test.npy"), Y[test_idx])
+    print(f"Splits saved: train={len(train_idx)} | val={len(val_idx)} | test={len(test_idx)}")
 
 
 if __name__ == "__main__":
@@ -120,10 +162,13 @@ if __name__ == "__main__":
     Y = np.load(os.path.join(FEAT_DIR, "Y.npy"))
     print(f"Loaded: {len(Y)} | Drone: {Y.sum()} | Background: {(Y==0).sum()}")
 
-    X_tr, X_te, M_tr, M_te, Y_tr, Y_te = train_test_split(X, M, Y, test_size=0.15, stratify=Y, random_state=SEED)
-    X_tr, X_val, M_tr, M_val, Y_tr, Y_val = train_test_split(X_tr, M_tr, Y_tr, test_size=0.176, stratify=Y_tr, random_state=SEED)
-    save_test_split(X_te, M_te, Y_te)
-    print(f"Split: train={len(Y_tr)} | val={len(Y_val)} | test={len(Y_te)}")
+    train_idx, val_idx, test_idx = load_split_indices()
+    save_split(X, M, Y, train_idx, val_idx, test_idx)
+
+    X_tr, M_tr, Y_tr = X[train_idx], M[train_idx], Y[train_idx]
+    X_val, M_val, Y_val = X[val_idx], M[val_idx], Y[val_idx]
+    X_te, M_te, Y_te = X[test_idx], M[test_idx], Y[test_idx]
+    print(f"Using dataset splits: train={len(Y_tr)} | val={len(Y_val)} | test={len(Y_te)}")
 
     # 5-fold CV
     print("\n=== 5-Fold Cross-Validation ===")
