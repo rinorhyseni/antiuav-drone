@@ -31,7 +31,8 @@ PCA_DIM  = 50
 SEED     = 42
 os.makedirs(FIG_DIR, exist_ok=True)
 
-CLASS_NAMES = ["No-Drone", "Drone"]
+CLASS_NAMES = ["No-Drone", "Drone"]   # 0 = No-Drone, 1 = Drone
+CM_LABELS   = [["TN", "FP"], ["FN", "TP"]]  # rows=True class, cols=Predicted class
 
 
 def load_test():
@@ -189,18 +190,24 @@ def fig_confusion(results, Y):
         axes = [axes]
     cmaps = ["Blues", "Oranges", "Greens"]
     for ax, r, cmap in zip(axes, results, cmaps):
-        cm = confusion_matrix(Y, r["preds"])
+        cm = confusion_matrix(Y, r["preds"], labels=[0, 1])
         ax.imshow(cm, interpolation="nearest", cmap=cmap)
         ax.set_title(r["model"], fontsize=11, fontweight="bold")
         ax.set_xticks([0, 1]); ax.set_xticklabels(CLASS_NAMES, fontsize=10)
         ax.set_yticks([0, 1]); ax.set_yticklabels(CLASS_NAMES, fontsize=10)
-        ax.set_xlabel("Predicted", fontsize=10); ax.set_ylabel("True", fontsize=10)
+        ax.set_xlabel("Predicted  (0=No-Drone, 1=Drone)", fontsize=9)
+        ax.set_ylabel("True  (0=No-Drone, 1=Drone)", fontsize=9)
         thresh = cm.max() / 2.0
         for i in range(2):
             for j in range(2):
-                ax.text(j, i, str(cm[i, j]), ha="center", va="center", fontsize=18,
-                        fontweight="bold", color="white" if cm[i, j] > thresh else "black")
-    fig.suptitle("Confusion Matrices — Anti-UAV-RGBT Test Set", fontsize=13, fontweight="bold", y=1.02)
+                val = cm[i, j]
+                color = "white" if val > thresh else "black"
+                ax.text(j, i - 0.12, str(val), ha="center", va="center", fontsize=16,
+                        fontweight="bold", color=color)
+                ax.text(j, i + 0.22, CM_LABELS[i][j], ha="center", va="center", fontsize=9,
+                        fontweight="bold", color=color, alpha=0.85)
+    fig.suptitle("Confusion Matrices — Anti-UAV-RGBT Test Set  (rows=True, cols=Predicted)",
+                 fontsize=12, fontweight="bold", y=1.04)
     plt.tight_layout()
     path = os.path.join(FIG_DIR, "fig4_confusion_matrices.png")
     plt.savefig(path, dpi=150, bbox_inches="tight"); plt.close()
