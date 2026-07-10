@@ -1,0 +1,36 @@
+{
+  "source": "data/trajectories/background/20190925_111757_1_10_visible_background.npy",
+  "output_dir": "single_tests/20190925_111757_1_10_visible_background",
+  "n_points": 224,
+  "feature_shape": [
+    1,
+    64,
+    7
+  ],
+  "true_label": 0,
+  "true_class": "No-Drone",
+  "timestamp": "2026-07-10T15:11:21",
+  "predictions": [
+    {
+      "model": "SVM (proposed)",
+      "pred": 0,
+      "label": "No-Drone",
+      "prob": 0.025303,
+      "correct": true
+    },
+    {
+      "model": "LSTM",
+      "pred": 0,
+      "label": "No-Drone",
+      "prob": 0.080817,
+      "correct": true
+    },
+    {
+      "model": "Random Forest",
+      "pred": 1,
+      "label": "Drone",
+      "prob": 0.888,
+      "correct": false
+    }
+  ]
+}

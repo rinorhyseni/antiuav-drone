@@ -1,0 +1,36 @@
+{
+  "source": "data/trajectories/drone/20190925_111757_1_1_visible_drone.npy",
+  "output_dir": "single_tests/20190925_111757_1_1_visible_drone",
+  "n_points": 1000,
+  "feature_shape": [
+    1,
+    64,
+    7
+  ],
+  "true_label": 1,
+  "true_class": "Drone",
+  "timestamp": "2026-07-10T15:11:19",
+  "predictions": [
+    {
+      "model": "SVM (proposed)",
+      "pred": 1,
+      "label": "Drone",
+      "prob": 0.979864,
+      "correct": true
+    },
+    {
+      "model": "LSTM",
+      "pred": 1,
+      "label": "Drone",
+      "prob": 0.799725,
+      "correct": true
+    },
+    {
+      "model": "Random Forest",
+      "pred": 1,
+      "label": "Drone",
+      "prob": 0.994,
+      "correct": true
+    }
+  ]
+}
